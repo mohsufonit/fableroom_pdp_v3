@@ -1907,57 +1907,6 @@ var imgs=[
  {f:"cabinet-top-corner-closeup.jpg",a:"Top corner close-up",      label:"Corner",    bg:true}
 ];
 
-/* ── Canvas background swap ─────────────────────────────────────────────────
-   Replaces the beige studio background with light grey (#EFEFEF) on product
-   shots only (bg:true). Lifestyle and review composite slides are skipped.
-   Works entirely client-side  -  no pre-processing needed.
-   bgCache stores the processed data-URL keyed by filename so each image is
-   only processed once, even when switching back to a slide.
-──────────────────────────────────────────────────────────────────────────── */
-var bgCache={};
-var BG_GREY=[239,239,239];   /* target colour #EFEFEF  -  change here if needed */
-var BG_TOLERANCE=0.13;       /* 0–1; raise if edges look patchy, lower if product colour bleeds */
-
-function swapBg(srcUrl, callback){
-  if(bgCache[srcUrl]){callback(bgCache[srcUrl]);return;}
-  var tmpImg=new Image();
-  tmpImg.crossOrigin='anonymous';
-  tmpImg.onload=function(){
-    var c=document.createElement('canvas');
-    c.width=tmpImg.naturalWidth; c.height=tmpImg.naturalHeight;
-    var ctx=c.getContext('2d');
-    ctx.drawImage(tmpImg,0,0);
-    var d=ctx.getImageData(0,0,c.width,c.height);
-    var px=d.data, w=c.width, h=c.height;
-    /* detect bg from 4 corners */
-    var margin=Math.min(80,Math.floor(h/10),Math.floor(w/10));
-    var rSum=0,gSum=0,bSum=0,n=0;
-    for(var cy=0;cy<margin;cy++){
-      for(var cx=0;cx<margin;cx++){
-        var corners=[[cx,cy],[w-1-cx,cy],[cx,h-1-cy],[w-1-cx,h-1-cy]];
-        corners.forEach(function(pt){
-          var idx=(pt[1]*w+pt[0])*4;
-          rSum+=px[idx];gSum+=px[idx+1];bSum+=px[idx+2];n++;
-        });
-      }
-    }
-    var bgR=rSum/n, bgG=gSum/n, bgB=bSum/n;
-    /* replace pixels within tolerance */
-    var tol=BG_TOLERANCE*255;
-    for(var p=0;p<px.length;p+=4){
-      if(Math.abs(px[p]-bgR)<tol && Math.abs(px[p+1]-bgG)<tol && Math.abs(px[p+2]-bgB)<tol){
-        px[p]=BG_GREY[0]; px[p+1]=BG_GREY[1]; px[p+2]=BG_GREY[2];
-      }
-    }
-    ctx.putImageData(d,0,0);
-    var dataUrl=c.toDataURL('image/jpeg',0.93);
-    bgCache[srcUrl]=dataUrl;
-    callback(dataUrl);
-  };
-  tmpImg.onerror=function(){callback(srcUrl);};/* fallback: use original */
-  tmpImg.src=srcUrl;
-}
-
 var gi=0,gimg=document.getElementById('gimg'),gthumbs=document.getElementById('gthumbs');
 imgs.forEach(function(o,i){
   var t=document.createElement('button');
@@ -1968,12 +1917,7 @@ imgs.forEach(function(o,i){
   /* build thumb  -  apply bg swap to product shots */
   var thumbImgEl=document.createElement('img');
   thumbImgEl.alt=''; thumbImgEl.loading='lazy';
-  var rawSrc=IMGDIR+o.f;
-  if(o.bg){
-    swapBg(rawSrc,function(processed){thumbImgEl.src=processed;});
-  } else {
-    thumbImgEl.src=rawSrc;
-  }
+  thumbImgEl.src=IMGDIR+o.f;
   var thDiv=document.createElement('div'); thDiv.className='th-img';
   thDiv.appendChild(thumbImgEl);
   var lbl=document.createElement('span'); lbl.className='th-lbl'; lbl.textContent=o.label;
@@ -1994,18 +1938,8 @@ function show(i, scrollToGallery){
   gimg.alt=imgs[i].a;
   gimg.getBoundingClientRect();
   gimg.style.animation='';
-  /* bg swap on product shots; skip lifestyle (0) and reviews (4) */
-  var rawSrc=IMGDIR+imgs[i].f;
-  if(imgs[i].bg){
-    swapBg(rawSrc,function(processed){
-      gimg.style.animation='none';
-      gimg.src=processed;
-      gimg.getBoundingClientRect();
-      gimg.style.animation='';
-    });
-  } else {
-    gimg.src=rawSrc;
-  }
+  /* set main gallery image directly */
+  gimg.src=IMGDIR+imgs[i].f;
   document.querySelectorAll('.thumb').forEach(function(d,k){
     var on=k===i;
     d.classList.toggle('active',on);
@@ -2356,13 +2290,7 @@ function openExit(manual){
     }
     /* fallback: use first image regardless */
     if(!candidate)candidate=imgs[0];
-    var src=IMGDIR+candidate.f;
-    /* if bg-swap cache has a processed version, use that */
-    if(typeof bgCache!=='undefined'&&bgCache[src]){
-      exitImg.src=bgCache[src];
-    } else {
-      exitImg.src=src;
-    }
+    exitImg.src=IMGDIR+candidate.f;
   }
 
   document.getElementById('exit').classList.add('show');
